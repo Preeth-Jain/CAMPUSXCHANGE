@@ -422,6 +422,47 @@ html.fx-off #net{display:none}
 .fx-btn:focus-visible{outline:3px solid var(--acc2);outline-offset:3px}
 .fx-btn.off{opacity:.7}
 .fx-btn.off::after{content:"";position:absolute;left:24%;right:24%;top:50%;height:2px;border-radius:2px;background:currentColor;transform:rotate(-40deg)}
+
+/* =============== v8: "Hi, <name>" on one line (navbar + profile) =============== */
+#who,#authBtn{white-space:nowrap;flex:none}   /* neither the greeting nor the Logout button is squeezed when the bar is crowded */
+.pr-hi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.35rem}
+
+/* =============== v9: menu bar arranged in two tidy rows (screens 992px and wider) ===============
+   row 1: logo on the left; greeting, Logout, effects and theme buttons on the right
+   row 2: every menu link on ONE line, spread evenly across the full width
+   (the full menu needs ~1400px in one row, wider than any page container, so it can never fit on one row).
+   Below 992px it is the hamburger menu, exactly as before. */
+@media(min-width:992px){
+  .navbar>.container{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"brand . who auth tools" "menu menu menu menu menu";align-items:center;column-gap:12px;row-gap:0}
+  .navbar-expand-lg .navbar-collapse{display:contents!important}            /* the menu, greeting and Logout button join the grid */
+  .navbar .navbar-brand{grid-area:brand;margin:0}
+  .navbar{padding-top:6px;padding-bottom:6px}
+  .navbar .navbar-brand{padding:0}
+  .navbar #who{grid-area:who;margin:0!important;padding:0;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+  .navbar #authBtn{grid-area:auth}
+  .navbar .nav-tools{grid-area:tools;margin:0}
+  .navbar .navbar-nav{grid-area:menu;flex-direction:row;flex-wrap:wrap;row-gap:4px;justify-content:space-between;margin:5px 0 0!important;padding:6px 0 0;border-top:1px solid color-mix(in srgb,var(--line) 16%,transparent)}   /* wraps tidily if text is ever enlarged; never scrolls or clips the focus ring */
+  .navbar .navbar-nav .nav-link{white-space:nowrap;padding:6px 12px!important}
+}
+@media(min-width:992px) and (max-width:1199.98px){.navbar .navbar-nav .nav-link{padding:6px 10px!important}}
+
+/* =============== v10: tidy menus on phones / tablets + the Admin tab strip =============== */
+@media(max-width:991.98px){
+  /* the opened hamburger menu: equal tiles in a grid, then one footer row with the greeting and Logout */
+  .navbar-collapse.show{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+  .navbar .navbar-nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0 0!important;padding:0 0 12px;border-bottom:1px solid color-mix(in srgb,var(--line) 16%,transparent)}
+  .navbar .navbar-nav .nav-link{border:2px solid var(--line);border-radius:12px;padding:9px 12px!important;text-align:center;white-space:nowrap;opacity:1}
+  .navbar .navbar-nav .nav-link.active{box-shadow:none}
+  .navbar .navbar-collapse #who{margin:12px 0 0!important;padding:0}
+  .navbar .navbar-collapse #authBtn{margin-top:12px}
+}
+@media(max-width:575.98px){
+  .navbar .navbar-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .navbar .navbar-nav .nav-item:last-child:nth-child(odd){grid-column:1/-1}
+}
+/* Admin console tabs: tabs stretch to fill each row, so every row runs edge to edge: 5 in a row when they fit, otherwise 3+2 or 2+2+1; none hides behind a scroll */
+#admTabs{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;padding:4px 0 12px}
+#admTabs .xp-chip{flex:1 1 120px;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px 10px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -622,12 +663,11 @@ html.fx-off #net{display:none}
  <div class="adm-head"><div><span class="eyebrow"><i></i> Admin console</span><h4 class="big mb-0">Run the campus.</h4></div><button class="btn btn-outline-light btn-sm" onclick="loadAdmin()"><i class="bi bi-arrow-clockwise"></i> Refresh</button></div>
  <div class="xch" id="admTabs"></div><div id="admBody"></div></section>
 
-<section id="profile" class="d-none"><div class="card shadow-sm mx-auto" style="max-width:520px"><div class="card-body">
- <h4>My profile</h4><p class="text-muted" id="pEmail"></p><p id="pRate"></p>
+<section id="profile" class="d-none" aria-label="My profile"><div class="card shadow-sm mx-auto" style="max-width:520px"><div class="card-body">
+ <h4 id="pHi" class="pr-hi"></h4><p id="pRate"></p>
  <form id="prf"><label class="form-label">Name</label><input id="pn" class="form-control mb-2" required>
   <label class="form-label">Phone (shown to logged-in students)</label><input id="pp" class="form-control mb-2" pattern="\d{10}" required>
-  <label class="form-label">Email alerts: keywords, separated by commas</label><input id="pa" class="form-control mb-1" placeholder="cycle, calculator, maths">
-  <div class="form-text mb-3">We email you when a new item matches a keyword.</div>
+  <label class="form-label" for="pm">Enter email</label><input id="pm" type="email" class="form-control mb-3" placeholder="Enter email" autocomplete="email" inputmode="email" spellcheck="false">
   <button class="btn btn-primary w-100">Save profile</button></form></div></div>
  <div id="alertBox" class="mx-auto mt-3" style="max-width:520px"></div></section>
 </div>
@@ -677,11 +717,17 @@ async function api(path,method="GET",body){
   const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||"Something went wrong"); return d;
 }
 const stars=r=>r&&r.n?`<span class="star">${"★".repeat(Math.round(r.avg))}${"☆".repeat(5-Math.round(r.avg))}</span> <small>${r.avg} (${r.n})</small>`:`<small class="text-muted">No ratings yet</small>`;
+function setGreeting(name){                 // "Hi, <name>" in the navbar and at the top of Profile (one line each)
+  $("who").textContent=name?"Hi, "+name:"";
+  const g=$("pHi");if(g){g.textContent=name?"Hi, "+name:"Hi";g.title=g.textContent;}
+}
 function setUser(t,name){
   token=t; uid=t?jwtId(t):null;
   try{t?localStorage.setItem("cx",JSON.stringify({t,name})):localStorage.removeItem("cx");}catch{}
-  $("who").textContent=name?"Hi, "+name:""; $("authBtn").textContent=name?"Logout":"Login";
-  wish=[];setAdmin(false); if(t) api("/me").then(m=>{wish=m.wishlist.map(String);setAdmin(m.admin);render();}).catch(()=>{});
+  setGreeting(name); $("authBtn").textContent=name?"Logout":"Login";
+  wish=[];setAdmin(false); if(t) api("/me").then(m=>{wish=m.wishlist.map(String);setAdmin(m.admin);render();
+    if(m.name&&m.name!==name){setGreeting(m.name);try{localStorage.setItem("cx",JSON.stringify({t,name:m.name}));}catch{}}   // the greeting always follows the name saved on the account
+  }).catch(()=>{});
   clearInterval(pollT); pollT=null; $("notes").innerHTML=""; $("reqBadge").classList.add("d-none");
   if(t){ setTimeout(checkReqs,800); pollT=setInterval(checkReqs,15000); }   // look for new requests every 15 s
 }
@@ -939,12 +985,22 @@ async function loadStats(){
   }catch(e){toast(e.message);}
 }
 
-// ---------- PROFILE + EMAIL ALERTS ----------
+// ---------- PROFILE ----------
+let pKeep=[],pMail="";     // alert keywords that are already saved (kept exactly as they are) + the email as it was loaded
 async function loadProfile(){
-  try{const m=await api("/me");$("pEmail").textContent=m.email;$("pRate").innerHTML="My seller rating: "+stars(m.rating);
-  $("pn").value=m.name;$("pp").value=m.phone;$("pa").value=(m.alerts||[]).join(", ");loadAlerts();}catch(e){toast(e.message);}
+  try{const m=await api("/me");setGreeting(m.name);$("pRate").innerHTML="My seller rating: "+stars(m.rating);
+  $("pn").value=m.name;$("pp").value=m.phone;$("pm").value=pMail=m.email||"";pKeep=m.alerts||[];loadAlerts();}catch(e){toast(e.message);}
 }
-$("prf").onsubmit=async e=>{e.preventDefault();try{await api("/me","PUT",{name:$("pn").value,phone:$("pp").value,alerts:$("pa").value.split(",").map(x=>x.trim()).filter(Boolean)});toast("Profile saved");loadAlerts();}catch(err){toast(err.message);}};
+$("prf").onsubmit=async e=>{e.preventDefault();try{
+  const email=$("pm").value.trim(),body={name:$("pn").value,phone:$("pp").value,alerts:pKeep};
+  if(email&&email.toLowerCase()!==pMail.toLowerCase())body.email=email;      // only send the email if it was changed
+  await api("/me","PUT",body);
+  const m=await api("/me");                                                 // read back what the server really saved
+  setGreeting(m.name);try{localStorage.setItem("cx",JSON.stringify({t:token,name:m.name}));}catch{}
+  pMail=m.email||"";$("pm").value=pMail;
+  toast(body.email&&pMail.toLowerCase()!==email.toLowerCase()?"Profile saved, but the email was not changed.":"Profile saved");
+  loadAlerts();
+}catch(err){toast(err.message);}};
 
 
 // ---------- ADMIN CONSOLE (visible only to admins; the server checks every call too) ----------
